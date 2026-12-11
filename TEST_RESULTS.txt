@@ -1,0 +1,140 @@
+PASS: ally/opponent frames, coordinate fallback, dead-player exclusion, missing local pawn (synthetic memory).
+PASS: smoothing, sample-rate consistency, teleport/respawn/gap resets, stale-history removal.
+PASS: projection and process-reader self-tests. CS2 compatibility was NOT tested.
+PASS: winmm call succeeds despite invalid neighboring DLL
+PASS: winmm is loaded from System32
+DLL was loaded before fixture: False
+PASS: pinned JSON pair and schema accepted
+PASS: tampered JSON SHA-256 rejected [InvalidDataException]
+PASS: invalid UTF-8 rejected [InvalidDataException]
+PASS: malformed JSON rejected [InvalidDataException]
+PASS: missing schema keys rejected [InvalidDataException]
+PASS: boolean offset rejected [InvalidDataException]
+PASS: numeric-type test fixture actually changes JSON
+PASS: fractional offset rejected [InvalidDataException]
+PASS: exact 1 MiB stream accepted
+PASS: 1 MiB plus one stream rejected [InvalidDataException]
+PASS: exact 1 MiB UTF-8 text limit accepted
+PASS: text length limit enforced [InvalidDataException]
+PASS: multibyte UTF-8 cannot bypass byte limit [InvalidDataException]
+PASS: oversized file rejected before buffering [InvalidDataException]
+PASS: missing JSON file handled [FileNotFoundException]
+PASS: incomplete local JSON pair rejected [InvalidDataException]
+Using local offsets.json and client_dll.json.
+PASS: local verified pair loads without network
+Using local offsets.json and client_dll.json.
+PASS: corrupt local JSON handled without fallback to untrusted data [InvalidDataException]
+PASS: missing stride defaults to 112
+PASS: valid stride 112
+PASS: valid stride 120
+PASS: valid stride 112
+PASS: invalid stride safely defaults: empty
+Invalid entity-stride.txt; using default 112.
+Invalid entity-stride.txt; using default 112.
+PASS: invalid stride safely defaults: 0
+Invalid entity-stride.txt; using default 112.
+PASS: invalid stride safely defaults: -112
+Invalid entity-stride.txt; using default 112.
+PASS: invalid stride safely defaults: 121
+Invalid entity-stride.txt; using default 112.
+PASS: invalid stride safely defaults: 99999999999999999999999
+Invalid entity-stride.txt; using default 112.
+PASS: invalid stride safely defaults: 112x
+Invalid entity-stride.txt; using default 112.
+PASS: invalid stride safely defaults: ../120
+Invalid entity-stride.txt; using default 112.
+PASS: invalid stride safely defaults: 120.0
+Invalid entity-stride.txt; using default 112.
+PASS: oversized stride safely defaults
+Invalid entity-stride.txt; using default 112.
+PASS: invalid UTF-8 stride safely defaults
+PASS: negative memory count rejected before allocation
+PASS: zero memory count rejected
+PASS: oversized memory count rejected before allocation
+PASS: memory range crossing maximum rejected
+PASS: real HTTP bounded successful response
+PASS: oversized Content-Length rejected [InvalidDataException]
+PASS: oversized chunked response cannot bypass limit [InvalidDataException]
+PASS: redirect rejected without following destination [InvalidDataException]
+PASS: HTTP server error handled [WebException]
+PASS: compressed response rejected [InvalidDataException]
+PASS: stalled headers timeout [required TimeoutException]
+TIMING: stalled headers=212 ms; deadline=200 ms
+PASS: header timeout stays within tolerance
+PASS: valid completed chunked response succeeds before deadline
+PASS: slow trickle reaches overall deadline [required TimeoutException]
+TIMING: slow trickle=263 ms; deadline=250 ms; valid server response lasts >=2500 ms
+PASS: overall deadline bounds total read time
+PASS: connection refusal handled [TimeoutException]
+PASS: filename traversal rejected before network [InvalidDataException]
+PASS: production request has a certificate-validation policy
+PASS: production endpoint pinned and redirects disabled
+PASS: production sends no credentials or request body
+PASS: TLS 1.2 and certificate revocation checks configured
+PASS: production request accepts clean OS certificate-validation result
+PASS: production request rejects certificate hostname mismatch
+PASS: production request rejects certificate chain errors
+PASS: production request rejects absent certificate
+PASS: production request rejects unavailable-certificate error
+PASS: real TLS handshake with production policy rejects self-signed certificate [required WebException]
+PASS: TLS failure is a certificate trust failure
+PASS: TLS rejection actually reached certificate-chain validation
+Downloading pinned offset data from a2x/cs2-dumper (GitHub)...
+PASS: real pinned HTTPS pair downloads, verifies SHA256 and parses when local files are absent
+PASS: security checks completed: 64. No live CS2 compatibility test.
+Native PE import count: 0 (P/Invoke metadata checked separately)
+PASS: MZ/PE32+/AMD64/CLR/metadata/PE imports
+Original SHA256: 38813B65071E44B4224ED6B851C3FB350EE552061A357D70762BF14007BEA9A5
+Original bytes: 32256
+Normalized original SHA256: 8DF2577D92BBD495356D267B4D4ED67FB934E2DD81499A966A3AE3CE7D8D8FA2
+Framework references:
+  mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a
+  System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System.Web.Extensions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35
+Managed resources: 0
+P/Invoke declarations:
+  Cs2Esp.Native.OpenProcess -> kernel32.dll
+  Cs2Esp.Native.ReadProcessMemory -> kernel32.dll
+  Cs2Esp.Native.CloseHandle -> kernel32.dll
+  Cs2Esp.Native.GetClientRect -> user32.dll
+  Cs2Esp.Native.ClientToScreen -> user32.dll
+  Cs2Esp.Native.GetForegroundWindow -> user32.dll
+  Cs2Esp.Native.GetAsyncKeyState -> user32.dll
+  Cs2Esp.Native.SetProcessDPIAware -> user32.dll
+  Cs2Esp.Native.SetWindowPos -> user32.dll
+  Cs2Esp.Native.timeBeginPeriod -> winmm.dll
+  Cs2Esp.Native.timeEndPeriod -> winmm.dll
+PASS: framework references, native imports, System32-only policy, version 0.5.0.0
+Target assembly was loaded for reflection only; its code was not executed.
+Native PE import count: 0 (P/Invoke metadata checked separately)
+PASS: MZ/PE32+/AMD64/CLR/metadata/PE imports
+Original SHA256: DB68B828DE785C27FD562ABF4A9967E2A2BD8B98DBCCF93B4A3E48FDE574583C
+Original bytes: 32256
+Normalized original SHA256: 8DF2577D92BBD495356D267B4D4ED67FB934E2DD81499A966A3AE3CE7D8D8FA2
+Framework references:
+  mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a
+  System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089
+  System.Web.Extensions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35
+Managed resources: 0
+P/Invoke declarations:
+  Cs2Esp.Native.OpenProcess -> kernel32.dll
+  Cs2Esp.Native.ReadProcessMemory -> kernel32.dll
+  Cs2Esp.Native.CloseHandle -> kernel32.dll
+  Cs2Esp.Native.GetClientRect -> user32.dll
+  Cs2Esp.Native.ClientToScreen -> user32.dll
+  Cs2Esp.Native.GetForegroundWindow -> user32.dll
+  Cs2Esp.Native.GetAsyncKeyState -> user32.dll
+  Cs2Esp.Native.SetProcessDPIAware -> user32.dll
+  Cs2Esp.Native.SetWindowPos -> user32.dll
+  Cs2Esp.Native.timeBeginPeriod -> winmm.dll
+  Cs2Esp.Native.timeEndPeriod -> winmm.dll
+PASS: framework references, native imports, System32-only policy, version 0.5.0.0
+Target assembly was loaded for reflection only; its code was not executed.
+PASS: independent rebuild comparison (excluding timestamp and compiler-generated GUIDs).
+PASS: final executable SHA256 38813b65071e44b4224ed6b851c3fb350ee552061a357d70762bf14007bea9a5

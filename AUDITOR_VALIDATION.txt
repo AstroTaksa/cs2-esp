@@ -1,0 +1,4 @@
+PASS: rejected bad-mz
+PASS: rejected wrong-machine
+PASS: rejected truncated
+PASS: rejected v0.3 when v0.5 identity was required.

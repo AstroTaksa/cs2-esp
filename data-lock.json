@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/a2x/cs2-dumper",
+  "revision": "ee352df41e110a0b7f9c5c898c60d65ff1f7a76b",
+  "maximum_file_bytes": 1048576,
+  "hashes_are_enforced_by": "SafeData.ExpectedHash in Program.cs, not this editable metadata file",
+  "files": {
+    "offsets.json": "f93208b2d0fa9822571ba1198fb589f5f693c93918f4d08b1ece06a8bdfc1775",
+    "client_dll.json": "3f85886ef3809ac841cb7880bd997c9182e6d38e94b085a95ed190037f0f525f"
+  }
+}

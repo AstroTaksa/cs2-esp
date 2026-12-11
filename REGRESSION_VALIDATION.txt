@@ -1,0 +1,5 @@
+PASS: unchanged v0.3 implementation: static class Projection (version label normalized).
+PASS: unchanged v0.3 implementation: sealed class MotionFilter (version label normalized).
+PASS: unchanged v0.3 implementation: sealed class Overlay (version label normalized).
+PASS: unchanged v0.3 implementation: static class Program (version label normalized).
+PASS: report SHA256 matches final EXE 38813b65071e44b4224ed6b851c3fb350ee552061a357d70762bf14007bea9a5

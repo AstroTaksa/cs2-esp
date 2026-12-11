@@ -5,9 +5,17 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+[assembly: System.Reflection.AssemblyVersion("0.5.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.5.0.0")]
 
 namespace Cs2Esp
 {
@@ -45,8 +53,11 @@ namespace Cs2Esp
         }
         public bool Bytes(long address, int count, out byte[] bytes)
         {
+            bytes = new byte[0];
+            const long maximumAddress = 0x0000800000000000;
+            if (count < 1 || count > 4096 || address < 0x10000 || address >= maximumAddress
+                || address > maximumAddress-count || handle == IntPtr.Zero) return false;
             bytes = new byte[count];
-            if (address < 0x10000 || handle == IntPtr.Zero) return false;
             UIntPtr read;
             return Native.ReadProcessMemory(handle, new IntPtr(address), bytes, new UIntPtr((uint)count), out read) && read.ToUInt64() == (ulong)count;
         }
@@ -76,12 +87,20 @@ namespace Cs2Esp
     {
         public int EntityList, LocalPawn, LocalController, ViewMatrix, Health, Team, PawnHandle, SceneNode, Origin, PlayerOrigin;
         public int EntityStride = 0x70;
-        static Dictionary<string, object> Map(object obj) { return (Dictionary<string, object>)obj; }
+        static Dictionary<string, object> Map(object obj)
+        {
+            var map = obj as Dictionary<string, object>;
+            if (map == null) throw new InvalidDataException("Invalid JSON schema: expected an object.");
+            return map;
+        }
         static int Value(Dictionary<string, object> map, string name)
         {
-            int value = Convert.ToInt32(map[name]);
+            object raw;
+            if (!map.TryGetValue(name,out raw) || !(raw is int || raw is long))
+                throw new InvalidDataException("Invalid integer offset: " + name);
+            long value = Convert.ToInt64(raw);
             if (value <= 0 || value > 0x40000000) throw new InvalidDataException("Invalid offset: " + name);
-            return value;
+            return (int)value;
         }
         static int Field(Dictionary<string, object> classes, string cls, string name)
         {
@@ -89,7 +108,10 @@ namespace Cs2Esp
         }
         public static Offsets Parse(string globals, string schema)
         {
-            var json = new JavaScriptSerializer { MaxJsonLength = 16 * 1024 * 1024 };
+            SafeData.CheckJsonText(globals); SafeData.CheckJsonText(schema);
+            try
+            {
+            var json = new JavaScriptSerializer { MaxJsonLength = SafeData.MaxJsonBytes, RecursionLimit = 32 };
             var g = Map(Map(json.DeserializeObject(globals))["client.dll"]);
             var c = Map(Map(Map(json.DeserializeObject(schema))["client.dll"])["classes"]);
             return new Offsets {
@@ -99,41 +121,179 @@ namespace Cs2Esp
                 SceneNode = Field(c, "C_BaseEntity", "m_pGameSceneNode"), Origin = Field(c, "CGameSceneNode", "m_vecAbsOrigin"),
                 PlayerOrigin = Field(c, "C_BasePlayerPawn", "m_vOldOrigin")
             };
+            }
+            catch (Exception error)
+            {
+                if (error is InvalidDataException) throw;
+                if (error is ArgumentException || error is InvalidOperationException || error is KeyNotFoundException
+                    || error is InvalidCastException || error is FormatException || error is OverflowException)
+                    throw new InvalidDataException("Malformed JSON or incompatible offset schema.",error);
+                throw;
+            }
         }
         public static Offsets Load()
         {
-            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            return LoadFromDirectory(AppDomain.CurrentDomain.BaseDirectory);
+        }
+        internal static Offsets LoadFromDirectory(string dir)
+        {
             string globalsPath = Path.Combine(dir, "offsets.json"), schemaPath = Path.Combine(dir, "client_dll.json");
             Offsets result;
-            if (File.Exists(globalsPath) && File.Exists(schemaPath))
+            bool hasGlobals = File.Exists(globalsPath), hasSchema = File.Exists(schemaPath);
+            if (hasGlobals != hasSchema) throw new InvalidDataException("Provide both pinned JSON files, or remove both to download the pinned pair.");
+            if (hasGlobals)
             {
                 Console.WriteLine("Using local offsets.json and client_dll.json.");
-                result = Parse(File.ReadAllText(globalsPath), File.ReadAllText(schemaPath));
+                result = Parse(SafeData.VerifyJson(SafeData.ReadFile(globalsPath,SafeData.MaxJsonBytes),"offsets.json"),
+                    SafeData.VerifyJson(SafeData.ReadFile(schemaPath,SafeData.MaxJsonBytes),"client_dll.json"));
             }
             else
             {
-                Console.WriteLine("Downloading offset data from a2x/cs2-dumper (GitHub)...");
-                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
-                using (var web = new DataClient())
-                {
-                    const string root = "https://raw.githubusercontent.com/a2x/cs2-dumper/main/output/";
-                    result = Parse(web.DownloadString(root + "offsets.json"), web.DownloadString(root + "client_dll.json"));
-                }
+                Console.WriteLine("Downloading pinned offset data from a2x/cs2-dumper (GitHub)...");
+                var web = new DataClient();
+                result = Parse(web.DownloadPinned("offsets.json"),web.DownloadPinned("client_dll.json"));
             }
-            string stridePath = Path.Combine(dir, "entity-stride.txt");
-            if (File.Exists(stridePath))
-            {
-                int stride = int.Parse(File.ReadAllText(stridePath).Trim());
-                if (stride != 112 && stride != 120) throw new InvalidDataException("entity-stride.txt must contain 112 or 120 (decimal).");
-                result.EntityStride = stride;
-            }
+            result.EntityStride = SafeData.ReadStride(Path.Combine(dir,"entity-stride.txt"));
             return result;
         }
-        sealed class DataClient : WebClient
+    }
+
+    static class SafeData
+    {
+        public const int MaxJsonBytes = 1024*1024;
+        public const string Revision = "ee352df41e110a0b7f9c5c898c60d65ff1f7a76b";
+        public const string Root = "https://raw.githubusercontent.com/a2x/cs2-dumper/" + Revision + "/output/";
+        static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false,true);
+        public static string ExpectedHash(string name)
         {
-            protected override WebRequest GetWebRequest(Uri uri)
+            if (name == "offsets.json") return "f93208b2d0fa9822571ba1198fb589f5f693c93918f4d08b1ece06a8bdfc1775";
+            if (name == "client_dll.json") return "3f85886ef3809ac841cb7880bd997c9182e6d38e94b085a95ed190037f0f525f";
+            throw new InvalidDataException("Unexpected data filename.");
+        }
+        public static string Hash(byte[] bytes)
+        {
+            using (var sha=SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
+        }
+        public static byte[] ReadBounded(Stream input, int limit, Action checkpoint)
+        {
+            if (limit < 1 || limit > MaxJsonBytes) throw new ArgumentOutOfRangeException("limit");
+            using (var output = new MemoryStream())
             {
-                var request = base.GetWebRequest(uri); request.Timeout = 15000; return request;
+                byte[] buffer = new byte[8192];
+                for (;;)
+                {
+                    if (checkpoint != null) checkpoint();
+                    int count = input.Read(buffer,0,Math.Min(buffer.Length,limit-(int)output.Length+1));
+                    if (checkpoint != null) checkpoint();
+                    if (count == 0) return output.ToArray();
+                    if (output.Length+count > limit) throw new InvalidDataException("Data exceeds the permitted byte limit.");
+                    output.Write(buffer,0,count);
+                }
+            }
+        }
+        public static byte[] ReadFile(string path,int limit)
+        {
+            using (var file = new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read))
+            {
+                if (file.Length > limit) throw new InvalidDataException("File exceeds the permitted byte limit: " + Path.GetFileName(path));
+                return ReadBounded(file,limit,null);
+            }
+        }
+        public static void CheckJsonText(string text)
+        {
+            if (text == null || text.Length == 0 || text.Length > MaxJsonBytes || StrictUtf8.GetByteCount(text) > MaxJsonBytes)
+                throw new InvalidDataException("JSON must contain between 1 and 1048576 UTF-8 bytes.");
+        }
+        public static string Decode(byte[] bytes)
+        {
+            if (bytes == null || bytes.Length == 0 || bytes.Length > MaxJsonBytes) throw new InvalidDataException("Invalid JSON byte length.");
+            try
+            {
+                int start = bytes.Length >= 3 && bytes[0]==0xef && bytes[1]==0xbb && bytes[2]==0xbf ? 3 : 0;
+                string text=StrictUtf8.GetString(bytes,start,bytes.Length-start); CheckJsonText(text); return text;
+            }
+            catch (DecoderFallbackException error) { throw new InvalidDataException("JSON is not valid UTF-8.",error); }
+        }
+        public static string VerifyJson(byte[] bytes,string name)
+        {
+            if (bytes == null || bytes.Length == 0 || bytes.Length > MaxJsonBytes) throw new InvalidDataException("Invalid JSON byte length.");
+            if (!string.Equals(Hash(bytes),ExpectedHash(name),StringComparison.Ordinal))
+                throw new InvalidDataException("SHA-256 mismatch for " + name + "; only the pinned data pair is accepted.");
+            return Decode(bytes);
+        }
+        public static int ReadStride(string path)
+        {
+            if (!File.Exists(path)) return 112;
+            try
+            {
+                byte[] data = ReadFile(path,64);
+                int value;
+                if (int.TryParse(StrictUtf8.GetString(data).Trim().TrimStart('\ufeff'),
+                    System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out value)
+                    && (value == 112 || value == 120)) return value;
+            }
+            catch (Exception error)
+            {
+                if (!(error is IOException || error is InvalidDataException || error is UnauthorizedAccessException || error is DecoderFallbackException)) throw;
+            }
+            Console.Error.WriteLine("Invalid entity-stride.txt; using default 112."); return 112;
+        }
+    }
+
+    sealed class DataClient
+    {
+        internal static bool ValidCertificate(object sender,X509Certificate certificate,X509Chain chain,SslPolicyErrors errors)
+        {
+            return certificate != null && errors == SslPolicyErrors.None;
+        }
+        internal static HttpWebRequest CreatePinnedRequest(string name)
+        {
+            SafeData.ExpectedHash(name); // Reject traversal, alternative hosts and unknown filenames.
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            ServicePointManager.CheckCertificateRevocationList=true;
+            var request = (HttpWebRequest)WebRequest.Create(new Uri(SafeData.Root+name));
+            request.Method="GET"; request.Timeout=15000; request.ReadWriteTimeout=15000;
+            request.AllowAutoRedirect=false; request.AutomaticDecompression=DecompressionMethods.None;
+            request.ServerCertificateValidationCallback=ValidCertificate;
+            request.UseDefaultCredentials=false; request.Credentials=null; request.PreAuthenticate=false;
+            request.UserAgent="CS2-ESP/0.5"; request.Accept="application/json";
+            return request;
+        }
+        public string DownloadPinned(string name)
+        {
+            return SafeData.VerifyJson(Receive(CreatePinnedRequest(name),SafeData.MaxJsonBytes,15000),name);
+        }
+        internal static byte[] Receive(HttpWebRequest request,int limit,int deadlineMs)
+        {
+            if (deadlineMs < 1 || deadlineMs > 15000) throw new ArgumentOutOfRangeException("deadlineMs");
+            request.Timeout=Math.Min(request.Timeout,deadlineMs);
+            request.ReadWriteTimeout=Math.Min(request.ReadWriteTimeout,deadlineMs);
+            using (var deadline = new System.Threading.CancellationTokenSource(deadlineMs))
+            using (deadline.Token.Register(request.Abort))
+            {
+                try
+                {
+                    using (var response = (HttpWebResponse)request.GetResponse())
+                    {
+                        if (response.StatusCode != HttpStatusCode.OK || response.ResponseUri != request.RequestUri)
+                            throw new InvalidDataException("Unexpected HTTP status or redirect.");
+                        if (response.ContentLength > limit) throw new InvalidDataException("HTTP file exceeds the byte limit.");
+                        string encoding=response.Headers[HttpResponseHeader.ContentEncoding];
+                        if (!string.IsNullOrEmpty(encoding) && !string.Equals(encoding,"identity",StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("Compressed HTTP data is not accepted.");
+                        using (Stream input = response.GetResponseStream())
+                            return SafeData.ReadBounded(input,limit,delegate { deadline.Token.ThrowIfCancellationRequested(); });
+                    }
+                }
+                catch (Exception error)
+                {
+                    var webError=error as WebException;
+                    if (webError!=null && webError.Response!=null) webError.Response.Close();
+                    request.Abort();
+                    if (deadline.IsCancellationRequested || (error is WebException && ((WebException)error).Status==WebExceptionStatus.Timeout))
+                        throw new TimeoutException("Data download exceeded its deadline.",error);
+                    throw;
+                }
             }
         }
     }
@@ -389,7 +549,7 @@ namespace Cs2Esp
                     e.Graphics.DrawString(box.Health + " HP", Font, Brushes.White, b.X, textY);
                 }
             }
-            e.Graphics.DrawString("CS2 ESP v0.3 | ALL players | F8: toggle | End: exit | " + status, Font, Brushes.White, 12, 12);
+            e.Graphics.DrawString("CS2 ESP v0.5 | ALL players | F8: toggle | End: exit | " + status, Font, Brushes.White, 12, 12);
         }
         protected override void Dispose(bool disposing)
         {
@@ -506,7 +666,7 @@ namespace Cs2Esp
             try
             {
                 if (args.Length == 1 && args[0] == "--self-test") { SelfTest(); return 0; }
-                Console.WriteLine("CS2 ESP v0.3 - ALL players. Not tested in CS2. No VAC protection. Use may cause an account ban.");
+                Console.WriteLine("CS2 ESP v0.5 - ALL players. Not tested in CS2. No VAC protection. Use may cause an account ban.");
                 Console.WriteLine("Borderless/windowed mode required. F8: toggle; End: close.");
                 Process[] games = Process.GetProcessesByName("cs2");
                 if (games.Length == 0) throw new InvalidOperationException("CS2 is not running. Start a local bot practice first, then launch this program again.");
