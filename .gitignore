@@ -1,0 +1,7 @@
+*.exe
+*.pdb
+*.zip
+bin/
+obj/
+offsets.json
+client_dll.json
